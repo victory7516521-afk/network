@@ -25,7 +25,8 @@ int main(void)
         perror("bind error\n");
         return -1;
     }
-    ret= listen(sockfd, 4);//监听，同时可以监听4个客户端
+    //监听，同时可以监听4个客户端
+    ret= listen(sockfd, 4);
     if(ret<0)
     {
         perror("lsiten error\n");
@@ -35,14 +36,16 @@ int main(void)
     struct sockaddr_in caddr;
     memset(&caddr,0,sizeof(caddr));
     socklen_t len=sizeof(caddr);
-    //accept里面的成员是客户端的，caddr是客户端的IP地址。
+    //接收连接,会创建一个新的套接字。accept里面的成员是客户端的，caddr是客户端的IP地址。
     int clist_sockfd=accept(sockfd,(struct sockaddr *)&caddr,&len);//当没有客户端链接的时候会阻塞，并且accept的返回值是与客户端收发套接字。
     if(clist_sockfd<0)
     {
         perror("clist_sockfd error\n");
         return -1;
     }
+    //创建进程
     pid_t id = fork();
+    //接收数据
     char buf[123]={0};
     if(id == 0)
     {   while(1)
