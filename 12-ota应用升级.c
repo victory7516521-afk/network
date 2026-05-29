@@ -59,6 +59,7 @@ void get_version(char *version, const char *host, unsigned short port)
     if (ret < 0)
     {
         perror("connect error");
+        close(sockfd);
         return;
     }
 
@@ -76,6 +77,7 @@ void get_version(char *version, const char *host, unsigned short port)
     if (size < 0)
     {
         perror("send error");
+        close(sockfd);
         return;
     }
 
@@ -93,6 +95,7 @@ void get_version(char *version, const char *host, unsigned short port)
     if (size < 0)
     {
         perror("recv error");
+        close(sockfd);
         return;
     }
 
@@ -146,6 +149,7 @@ void get_app(const char *appname, const char *host, unsigned short port)
     if (ret < 0)
     {
         perror("connect error");
+        close(sockfd);
         return;
     }
 
@@ -155,11 +159,13 @@ void get_app(const char *appname, const char *host, unsigned short port)
      * 等价于浏览器访问: http://127.0.0.1/app1.1
      */
     char request[128] = {0};
+    //把服务器新版本的文件名写入到http请求文本格式中。
     sprintf(request, "GET /%s HTTP/1.1\r\nhost:127.0.0.1\r\n\r\n", appname);
     int size = send(sockfd, request, strlen(request), 0);
     if (size < 0)
     {
         perror("send error");
+        close(sockfd);
         return;
     }
 
@@ -175,11 +181,18 @@ void get_app(const char *appname, const char *host, unsigned short port)
     if (size < 0)
     {
         perror("recv error");
+        close(sockfd);
         return;
     }
 
     /* 找到空行位置，计算响应头长度 */
     char *end = strstr(replay, "\r\n\r\n");
+    if(end==NULL)
+    {
+        printf("strstr error\n");
+        close(sockfd);
+        return ;
+    }
     int headsize = end - replay + 4;   /* 头长度 = 头文本 + 空行(4字节) */
 
     /* ========== 第四步：将收到的数据写入文件 ========== */
@@ -189,6 +202,12 @@ void get_app(const char *appname, const char *host, unsigned short port)
      *       在Linux上两者没区别，Windows上需要 "wb"
      */
     FILE *file = fopen(appname, "w");
+    if(fopen==NULL)
+    {
+        perror("fopen error\n");
+        close(sockfd);
+        return ;
+    }
     int recvsize = 0;  /* 已接收的文件数据总量 */
 
     /* 如果第一次 recv 除了响应头之外，还附带了一些文件数据 */
@@ -203,6 +222,7 @@ void get_app(const char *appname, const char *host, unsigned short port)
     int len = 0;  /* 文件总大小（字节） */
     if (p)
     {
+        //Content-Length: 是整个数据的总字节数，不带头长度
         sscanf(p, "Content-Length: %d", &len);
         printf("文件总大小:%d 字节\n", len);
     }
@@ -247,7 +267,7 @@ int main(void)
     /* ---------- 第一步：检查服务器上的最新版本 ---------- */
     char version[16] = {0};                /* 存放从服务器获取的版本号 */
     get_version(version, "127.0.0.1", 80); /* 请求 http://127.0.0.1/version */
-
+    //传数组名到函数，传的是地址。函数里通过这个地址写数据，写的是 main 里的那块内存，所以 main 能看到变化。
     /*
      * strcmp 比较两个字符串：
      *   相等 → 返回 0（版本一致，无需升级）
@@ -293,3 +313,76 @@ int main(void)
     /* 打印当前版本信息（用于调试确认） */
     // printf("这个版本是1.1版本 2026-5-28 17:08\n");
 }
+
+/*
+╔══════════════════════════════════════════════════════════════════╗
+║                    本文件知识点汇总                                ║
+╚══════════════════════════════════════════════════════════════════╝
+
+┌─────────────────────────────────────────────────────────────────┐
+│ 一、C语言基础                                                    │
+├─────────────────────────────────────────────────────────────────┤
+│  头文件包含     #include <stdio.h> 等                            │
+│  函数定义       void get_version(char *v, const char *h, ...)    │
+│  指针参数       char *version 作为输出参数，通过地址修改主调变量    │
+│  数组定义       char version[16] = {0}                           │
+│  结构体         struct sockaddr_in saddr                         │
+│  指针运算       end - replay 计算偏移量                           │
+│  const 常量     const char *vstr = "app1.0"                      │
+│  sprintf        sprintf(request, "GET /%s ...", appname)         │
+│  sscanf         sscanf(p, "[%[^]]", version) → 从格式化字符串提取 │
+│  字符串处理     strstr 查找子字符串、strcmp 比较字符串、strlen 取长度   │
+│  文件操作       fopen / fwrite / fclose                          │
+│  变长数组       char buffer[1024]                                │
+│  while 循环     循环 recv 直到收完所有数据                         │
+└─────────────────────────────────────────────────────────────────┘
+
+┌─────────────────────────────────────────────────────────────────┐
+│ 二、网络编程（TCP/IP）                                           │
+├─────────────────────────────────────────────────────────────────┤
+│  socket()     创建 TCP 套接字（AF_INET=IPv4, SOCK_STREAM=TCP）  │
+│  sockaddr_in  配置 IPv4 地址和端口的结构体                        │
+│  htons()      主机字节序 → 网络字节序（大端）                     │
+│  inet_addr()  点分十进制IP字符串 → 32位二进制                    │
+│  connect()    向服务器发起 TCP 连接（三次握手）                   │
+│  send()       通过已连接 socket 发送数据                          │
+│  recv()       从 socket 接收数据（可能分多次到达）                │
+│  close()      关闭 socket 释放资源                               │
+│  阻塞IO       recv 默认阻塞，直到有数据或连接断开才返回            │
+└─────────────────────────────────────────────────────────────────┘
+
+┌─────────────────────────────────────────────────────────────────┐
+│ 三、HTTP 协议                                                    │
+├─────────────────────────────────────────────────────────────────┤
+│  请求格式：  GET /路径 HTTP/1.1\r\nhost:IP\r\n\r\n              │
+│  响应格式：  HTTP/1.1 200 OK\r\n头字段\r\n\r\n响应体             │
+│  状态行      200 OK 表示请求成功                                  │
+│  响应头      Content-Length 标明响应体大小（字节）                │
+│  空行分隔    \r\n\r\n 是响应头和响应体的分界线                    │
+│  响应头分离  用 strstr 找到 \r\n\r\n，之前的算头，之后的算体      │
+│  大文件下载   循环 recv 直到收满 Content-Length 指定的字节数      │
+└─────────────────────────────────────────────────────────────────┘
+
+┌─────────────────────────────────────────────────────────────────┐
+│ 四、Linux 系统编程                                               │
+├─────────────────────────────────────────────────────────────────┤
+│  perror()    打印上一个系统调用的错误信息                         │
+│  文件描述符   socket() 返回的 int 就是文件描述符                   │
+│  execl()     用新程序替换当前进程映像（OTA 升级的核心）            │
+│              成功 → 旧进程消失，新进程运行                        │
+│              失败 → 继续执行后续代码                              │
+│  sleep()     让进程暂停指定秒数                                   │
+│  文件IO      fopen/fwrite/fclose 操作本地文件                     │
+│  返回值检查  系统调用失败通常返回 -1 或 NULL，需用 perror 查原因    │
+└─────────────────────────────────────────────────────────────────┘
+
+┌─────────────────────────────────────────────────────────────────┐
+│ 五、嵌入式 OTA 升级逻辑                                           |
+├─────────────────────────────────────────────────────────────────┤
+│  ① 检查版本   连接服务器获取最新版本号                             │
+│  ② 版本对比   strcmp 比较本地版本和服务器版本                      │
+│  ③ 下载固件   从服务器下载新版本的程序文件                         │
+│  ④ 替换运行   execl 切换到新程序，完成升级                         │
+│  关键点       升级过程中掉电 / 下载不完整需要做容错处理             │
+└─────────────────────────────────────────────────────────────────┘
+*/
