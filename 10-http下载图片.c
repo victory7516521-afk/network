@@ -159,7 +159,7 @@ int main(void)
         recvsize += wsize;                       /* 累加已接收数据量 */
     }
 
-    printf("图片下载完成！已保存为 my.jpeg，共 %d 字节\n", recvsize);
+    printf("图片下载完成！已保存为 my.jpeg,共 %d 字节\n", recvsize);
 
     /* 关闭文件和网络连接 */
     fclose(file);   /* 关闭文件（数据才会真正写入磁盘） */

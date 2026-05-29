@@ -50,7 +50,7 @@ int main(void)
     printf("--- HTTP 响应头 ---\n%s\n", reply);
 
     //4.从响应头中解析 Content-Length，确定 JSON 数据体大小
-    char *p = strstr(reply, "Content-Length:");
+    char *p = strstr(reply, "Content-Length:");//查找字符串，返回值为第一次出现的位置。
     int data_len = 0;
     if (p)
     {
