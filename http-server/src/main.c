@@ -5,10 +5,8 @@
 #include <signal.h>
 
 /* Ctrl+C 时优雅退出 */
-static volatile int running = 1;
 static void handle_signal(int sig) {
     (void)sig;
-    running = 0;
     printf("\n正在关闭服务器...\n");
     exit(0);
 }
@@ -33,6 +31,7 @@ int main(int argc, char *argv[]) {
 
     /* 注册信号处理，Ctrl+C 时退出 */
     signal(SIGINT, handle_signal);
+    signal(SIGPIPE, SIG_IGN);  /* 防止写已关闭的 socket 时进程被杀死 */
 
     /* 启动服务器 */
     return server_start();
