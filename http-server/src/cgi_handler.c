@@ -44,7 +44,7 @@ int serve_cgi(int client_fd, http_request_t *req, const char *cgi_dir) {
         /* 设置 CGI 环境变量 */
         setenv("SERVER_SOFTWARE", "MiniHttpd/1.0", 1);
         setenv("SERVER_PROTOCOL", "HTTP/1.1", 1);
-        setenv("REQUEST_METHOD", "GET", 1);
+        setenv("REQUEST_METHOD", req->method, 1);
         setenv("QUERY_STRING", req->query_string, 1);
         setenv("SCRIPT_NAME", req->path, 1);
 
