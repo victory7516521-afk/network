@@ -1,0 +1,10 @@
+#!/bin/bash
+echo "Content-Type: text/html"
+echo ""
+echo "<html><body>"
+echo "<h1>CGI Hello!</h1>"
+echo "<p>请求方法: $REQUEST_METHOD</p>"
+echo "<p>查询参数: $QUERY_STRING</p>"
+echo "<p>脚本路径: $SCRIPT_NAME</p>"
+echo "<p>服务器: $SERVER_SOFTWARE</p>"
+echo "</body></html>"
