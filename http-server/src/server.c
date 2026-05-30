@@ -10,11 +10,13 @@
 #include <netinet/in.h>
 #include <arpa/inet.h>
 #include <pthread.h>
+#include <stdint.h>
+#include <errno.h>
 
 server_config_t g_config;
 
 static void *connection_handler(void *arg) {
-    int client_fd = (int)(long)arg;
+    int client_fd = (int)(intptr_t)arg;
 
     do {
         http_request_t req;
@@ -47,7 +49,9 @@ int server_start(void) {
 
     /* SO_REUSEADDR: 服务器重启时不会 Address already in use */
     int opt = 1;
-    setsockopt(sockfd, SOL_SOCKET, SO_REUSEADDR, &opt, sizeof(opt));
+    if (setsockopt(sockfd, SOL_SOCKET, SO_REUSEADDR, &opt, sizeof(opt)) < 0) {
+        perror("setsockopt"); close(sockfd); return -1;
+    }
 
     struct sockaddr_in addr;
     memset(&addr, 0, sizeof(addr));
@@ -72,7 +76,7 @@ int server_start(void) {
         socklen_t len = sizeof(caddr);
         int client_fd = accept(sockfd, (struct sockaddr *)&caddr, &len);
         if (client_fd < 0) {
-            perror("accept");
+            if (errno != EINTR) perror("accept");
             continue;
         }
 
@@ -81,7 +85,7 @@ int server_start(void) {
 
         pthread_t tid;
         if (pthread_create(&tid, NULL, connection_handler,
-                           (void *)(long)client_fd) != 0) {
+                           (void *)(intptr_t)client_fd) != 0) {
             perror("pthread_create");
             close(client_fd);
             continue;
