@@ -86,19 +86,28 @@ int serve_cgi(int client_fd, http_request_t *req, const char *cgi_dir) {
 
     /* ========== 4. 分离 CGI 响应头和响应体 ========== */
     /*
-     * CGI 输出格式：
-     *   Content-Type: text/html\r\n
-     *   \r\n
+     * CGI 输出格式（两种换行风格都支持）：
+     *   Content-Type: text/html\r\n    (或 \n)
+     *   \r\n                           (或 \n)
      *   <html>...</html>
+     * 注意：bash 的 echo 默认输出 \n，需要用 \r\n 的时候
+     * 我们两种都兼容。
      */
     char *body = buf;
     int body_len = total;
 
-    char *blank = strstr(buf, "\r\n\r\n");  /* 空行分隔头和体 */
+    char *blank = strstr(buf, "\r\n\r\n");  /* 先找 \r\n 风格 */
     if (blank) {
         *blank = '\0';        /* 临时截断，方便用 strstr 在头中查找 */
         body = blank + 4;     /* 跳过空行，指向体 */
         body_len = total - (body - buf);
+    } else {
+        blank = strstr(buf, "\n\n");  /* 再找 \n 风格 */
+        if (blank) {
+            *blank = '\0';
+            body = blank + 2;
+            body_len = total - (body - buf);
+        }
     }
 
     /* 从头部中提取 Content-Type */
