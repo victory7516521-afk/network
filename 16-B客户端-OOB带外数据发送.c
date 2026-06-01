@@ -1,0 +1,42 @@
+#include <stdio.h>
+#include <sys/types.h>          /* See NOTES */
+#include <sys/socket.h>
+#include <string.h>
+#include <arpa/inet.h>
+#include <stdlib.h>
+#include <unistd.h>
+#include <sys/wait.h>
+int main(void)
+{   //套接字
+    int sockfd = socket(AF_INET,SOCK_STREAM,0);//监听套接字
+    if(sockfd<0)
+    {
+        perror("sockfd error\n");
+    }
+    //连接到服务器
+    struct sockaddr_in addr;
+    memset(&addr,0,sizeof(addr));
+    socklen_t len = sizeof(addr);
+    addr.sin_family = AF_INET;
+    addr.sin_port = htons(9999);
+    addr.sin_addr.s_addr = inet_addr("192.168.64.178");
+    int ret = connect(sockfd,(struct sockaddr *)&addr,len);
+    if(ret<0)
+    {
+        perror("connect error\n");
+        return -1;
+    }else{
+        printf("与服务器连接成功\n");
+    }
+
+    while(1)
+    {
+        getchar();
+        send(sockfd,"Hello world linux\n",17,0);
+        getchar();
+        send(sockfd,"x",1,MSG_OOB);
+    }
+
+    close(sockfd);
+    return 0;
+}
